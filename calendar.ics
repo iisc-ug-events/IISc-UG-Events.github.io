@@ -6,6 +6,21 @@ METHOD:PUBLISH
 X-WR-CALNAME:IISc EVENTS AND TALKS 
 X-WR-TIMEZONE:Asia/Kolkata
 BEGIN:VEVENT
+DTSTART:20261229T170000Z
+DTEND:20261229T190000Z
+UID:9qqae0actgpnrqvtumq3ukpti0@google.com
+CREATED:20261229T165255Z
+DESCRIPTION:Night sky observation session with Astrae\, along with a relaxe
+ d chat about the universe. Viewing depends on the clouds. End time not give
+ n.
+LAST-MODIFIED:20261229T165255Z
+LOCATION:Old Physics Building (OPB) Terrace\, IISc
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Astrae observation session
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
 DTSTART:20261229T153000Z
 DTEND:20261229T163000Z
 UID:duf02ub1pthqk9ta0nvvpk2iuo@google.com
