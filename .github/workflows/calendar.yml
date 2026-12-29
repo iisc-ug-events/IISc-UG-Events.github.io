@@ -1,0 +1,25 @@
+name: Copy calendar
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/calendar.yml"]
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsS --retry 3 "https://calendar.google.com/calendar/ical/40fa6ce90b5931af50454185f376f4bc2a67d8d907a34ee3e666086595e22b02%40group.calendar.google.com/public/basic.ics" -o feed.ics
+          grep -q "END:VCALENDAR" feed.ics
+          grep -v "^DTSTAMP" feed.ics > calendar.ics
+          rm feed.ics
+          git add calendar.ics
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update calendar"
+          git push
