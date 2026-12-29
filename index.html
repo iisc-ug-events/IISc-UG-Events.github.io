@@ -37,6 +37,19 @@
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   #theme { flex: none; }
 
+  .soon { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; margin-top: 38px; }
+  .soon h2 { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-bottom: 10px; border-bottom: 2px solid var(--ink); font-size: 24px; line-height: 1.2; letter-spacing: -.02em; }
+  .soon h2 span { color: var(--soft); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+  .soon ul { list-style: none; margin: 0; padding: 0; }
+  .soon li { display: grid; grid-template-columns: 84px 1fr; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .soon li.over { opacity: .6; }
+  .when { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .when small { display: block; color: var(--accent); font-size: 13px; font-weight: 650; }
+  .soon h3 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+  .soon li p { margin: 3px 0 0; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
+  .soon li a { color: var(--accent); font-weight: 600; }
+  .empty { margin: 14px 0 0; color: var(--soft); }
+
   .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 34px 0 14px; }
   .views { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .views button { border: 0; border-radius: 0; min-height: 40px; color: var(--soft); }
@@ -57,6 +70,7 @@
   @media (max-width: 640px) {
     .wrap { padding: 20px 16px 36px; }
     .bar { margin-top: 26px; }
+    .soon { grid-template-columns: 1fr; margin-top: 30px; }
     .views, .add { width: 100%; }
     .views button, .add a { flex: 1; justify-content: center; padding: 0 10px; }
   }
@@ -74,6 +88,16 @@
   </header>
 
   <main>
+    <div class="soon">
+      <section aria-labelledby="h-today">
+        <h2 id="h-today">Today <span></span></h2>
+        <div class="day"><p class="empty">Loading events…</p></div>
+      </section>
+      <section aria-labelledby="h-tomorrow">
+        <h2 id="h-tomorrow">Tomorrow <span></span></h2>
+        <div class="day"><p class="empty">Loading events…</p></div>
+      </section>
+    </div>
     <div class="bar">
       <div class="views" role="group" aria-label="Calendar view">
         <button type="button" data-mode="AGENDA">List</button>
@@ -119,6 +143,95 @@
   }
   viewButtons.forEach(b => b.addEventListener("click", () => show(b.dataset.mode)));
   show(innerWidth < 700 ? "AGENDA" : "MONTH");
+
+  // Today and tomorrow. Google does not let a page read the calendar directly,
+  // so a GitHub workflow keeps a copy, calendar.ics, in the repository.
+  const FEED = location.hostname === "localhost" ? "calendar.ics"
+    : "https://raw.githubusercontent.com/nihal0506/IISc-Events/main/calendar.ics";
+  const DAY = 86400000, IST = 5.5 * 3600000;
+  let events = null, failed = false;
+
+  function parseTime(line) {
+    const [, y, mo, d, h, mi, sec, utc] = line.match(/:(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?$/);
+    const t = Date.UTC(y, mo - 1, d, h || 0, mi || 0, sec || 0);
+    return { t: utc ? t : t - IST, allDay: h === undefined };
+  }
+  function parseFeed(text) {
+    if (!text.includes("BEGIN:VCALENDAR")) throw new Error("Not a calendar");
+    return text.replace(/\r?\n[ \t]/g, "").split("BEGIN:VEVENT").slice(1).map(block => {
+      const line = name => block.split(/\r?\n/).find(l => new RegExp(`^${name}[:;]`).test(l)) || "";
+      const value = name => line(name).replace(/^[^:]*:/, "")
+        .replace(/\\([nN,;\\])/g, (_, c) => c.toLowerCase() === "n" ? "\n" : c).trim();
+      const start = parseTime(line("DTSTART"));
+      const end = line("DTEND") ? parseTime(line("DTEND")).t : start.t + (start.allDay ? DAY : 0);
+      const html = value("DESCRIPTION").replace(/<br\s*\/?>/gi, "\n");
+      const about = new DOMParser().parseFromString(html, "text/html").body.textContent;
+      return { title: value("SUMMARY"), place: value("LOCATION"), start: start.t, end, allDay: start.allDay,
+        noEnd: /end time not given/i.test(about), link: (about.match(/https:\/\/[^\s<>"]+/) || [""])[0].replace(/[.,)]+$/, "") };
+    });
+  }
+
+  const clock = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  function add(parent, tag, text, className) {
+    const el = parent.appendChild(document.createElement(tag));
+    el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+  function row(e, now) {
+    const li = document.createElement("li");
+    const due = /^(\[check\] )?DEADLINE: /.test(e.title);
+    const cancelled = /^CANCELLED: /.test(e.title);
+    const when = add(li, "div", e.allDay ? "All day" : clock(due ? e.end : e.start), "when");
+    let tag = "";
+    if (cancelled) tag = "Cancelled";
+    else if (due) tag = e.end < now ? "Closed" : "Deadline";
+    else if (!e.allDay && e.start <= now && now < e.end) tag = "On now";
+    else if (!e.allDay && e.end <= now && !e.noEnd) tag = "Over";
+    if (tag) add(when, "small", tag);
+    if (cancelled || tag === "Over" || tag === "Closed") li.className = "over";
+    const body = add(li, "div", "");
+    add(body, "h3", e.title.replace(/^CANCELLED: /, "").replace(/^\[check\] /, "").replace(/^DEADLINE: /, ""));
+    const until = e.allDay || due || e.noEnd ? "" : `Until ${clock(e.end)}`;
+    const facts = [e.place, until].filter(Boolean).join(" · ");
+    if (facts) add(body, "p", facts);
+    if (/\[check\] /.test(e.title)) add(body, "p", "Time or venue not certain, please check.");
+    if (e.link) {
+      const a = add(add(body, "p", ""), "a", due ? "Open form or details" : "Link");
+      a.href = e.link; a.target = "_blank"; a.rel = "noopener";
+    }
+    return li;
+  }
+  function drawSoon() {
+    const now = Date.now();
+    const today = Math.floor((now + IST) / DAY) * DAY - IST;
+    document.querySelectorAll(".soon section").forEach((section, i) => {
+      const from = today + i * DAY, to = from + DAY;
+      section.querySelector("h2 span").textContent = new Date(from).toLocaleDateString("en-GB",
+        { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+      if (!events && !failed) return;
+      const box = section.querySelector(".day");
+      box.textContent = "";
+      if (!events) return add(box, "p", "Could not load this list. The calendar below still works.", "empty");
+      const list = events.filter(e => e.start < to && (e.end > from || e.start >= from))
+        .sort((a, b) => b.allDay - a.allDay || a.start - b.start);
+      if (!list.length) return add(box, "p", "Nothing announced yet.", "empty");
+      const ul = add(box, "ul", "");
+      list.forEach(e => ul.appendChild(row(e, now)));
+    });
+  }
+  async function loadSoon() {
+    try {
+      const reply = await fetch(FEED, { cache: "no-cache" });
+      if (!reply.ok) throw new Error(reply.status);
+      events = parseFeed(await reply.text());
+    } catch { failed = true; }
+    drawSoon();
+  }
+  drawSoon();
+  loadSoon();
+  setInterval(drawSoon, 60000);
+  setInterval(loadSoon, 600000);
 </script>
 </body>
 </html>
