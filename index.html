@@ -146,8 +146,7 @@
 
   // Today and tomorrow. Google does not let a page read the calendar directly,
   // so a GitHub workflow keeps a copy, calendar.ics, in the repository.
-  const FEED = location.hostname === "localhost" ? "calendar.ics"
-    : "https://raw.githubusercontent.com/nihal0506/IISc-Events/main/calendar.ics";
+  const FEED = "calendar.ics";
   const DAY = 86400000, IST = 5.5 * 3600000;
   let events = null, failed = false;
 
