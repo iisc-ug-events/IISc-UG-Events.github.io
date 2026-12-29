@@ -144,8 +144,11 @@
   viewButtons.forEach(b => b.addEventListener("click", () => show(b.dataset.mode)));
   show(innerWidth < 700 ? "AGENDA" : "MONTH");
 
-  // Today and tomorrow. Google does not let a page read the calendar directly,
-  // so a GitHub workflow keeps a copy, calendar.ics, in the repository.
+  // Today and tomorrow. With a Google API key the page reads the calendar live.
+  // Without one, or if that fails, it reads calendar.ics, a copy that a GitHub
+  // workflow keeps in the repository. The key is visible to everyone, so in
+  // Google Cloud it must be limited to this website and the Calendar API.
+  const GOOGLE_KEY = "";
   const FEED = "calendar.ics";
   const DAY = 86400000, IST = 5.5 * 3600000;
   let events = null, failed = false;
@@ -163,11 +166,30 @@
         .replace(/\\([nN,;\\])/g, (_, c) => c.toLowerCase() === "n" ? "\n" : c).trim();
       const start = parseTime(line("DTSTART"));
       const end = line("DTEND") ? parseTime(line("DTEND")).t : start.t + (start.allDay ? DAY : 0);
-      const html = value("DESCRIPTION").replace(/<br\s*\/?>/gi, "\n");
-      const about = new DOMParser().parseFromString(html, "text/html").body.textContent;
-      return { title: value("SUMMARY"), place: value("LOCATION"), start: start.t, end, allDay: start.allDay,
-        noEnd: /end time not given/i.test(about), link: (about.match(/https:\/\/[^\s<>"]+/) || [""])[0].replace(/[.,)]+$/, "") };
+      return makeEvent(value("SUMMARY"), value("LOCATION"), value("DESCRIPTION"), start.t, end, start.allDay);
     });
+  }
+  function makeEvent(title, place, description, start, end, allDay) {
+    const html = description.replace(/<br\s*\/?>/gi, "\n");
+    const about = new DOMParser().parseFromString(html, "text/html").body.textContent;
+    return { title, place, start, end, allDay, noEnd: /end time not given/i.test(about),
+      link: (about.match(/https:\/\/[^\s<>"]+/) || [""])[0].replace(/[.,)]+$/, "") };
+  }
+  async function readLive() {
+    const today = Math.floor((Date.now() + IST) / DAY) * DAY - IST;
+    const query = new URLSearchParams({ key: GOOGLE_KEY, singleEvents: "true", maxResults: "250",
+      timeMin: new Date(today).toISOString(), timeMax: new Date(today + 2 * DAY).toISOString(),
+      fields: "items(summary,location,description,start,end)" });
+    const reply = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${id}/events?${query}`);
+    if (!reply.ok) throw new Error(reply.status);
+    const time = x => Date.parse(x.dateTime || `${x.date}T00:00:00+05:30`);
+    return ((await reply.json()).items || []).map(e => makeEvent(e.summary || "Untitled event",
+      e.location || "", e.description || "", time(e.start), time(e.end), !e.start.dateTime));
+  }
+  async function readCopy() {
+    const reply = await fetch(FEED, { cache: "no-cache" });
+    if (!reply.ok) throw new Error(reply.status);
+    return parseFeed(await reply.text());
   }
 
   const clock = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -177,11 +199,11 @@
     if (className) el.className = className;
     return el;
   }
-  function row(e, now) {
+  function row(e, now, from) {
     const li = document.createElement("li");
     const due = /^(\[check\] )?DEADLINE: /.test(e.title);
     const cancelled = /^CANCELLED: /.test(e.title);
-    const when = add(li, "div", e.allDay ? "All day" : clock(due ? e.end : e.start), "when");
+    const when = add(li, "div", e.allDay ? "All day" : due ? clock(e.end) : e.start < from ? "Ongoing" : clock(e.start), "when");
     let tag = "";
     if (cancelled) tag = "Cancelled";
     else if (due) tag = e.end < now ? "Closed" : "Deadline";
@@ -212,25 +234,26 @@
       const box = section.querySelector(".day");
       box.textContent = "";
       if (!events) return add(box, "p", "Could not load this list. The calendar below still works.", "empty");
-      const list = events.filter(e => e.start < to && (e.end > from || e.start >= from))
+      // A late film that runs past midnight belongs to the day it starts.
+      const carriesOver = e => e.end > from && (e.allDay || e.end - from > 6 * 3600000 || (!i && e.end > now));
+      const list = events.filter(e => e.start < to && (e.start >= from || carriesOver(e)))
         .sort((a, b) => b.allDay - a.allDay || a.start - b.start);
       if (!list.length) return add(box, "p", "Nothing announced yet.", "empty");
       const ul = add(box, "ul", "");
-      list.forEach(e => ul.appendChild(row(e, now)));
+      list.forEach(e => ul.appendChild(row(e, now, from)));
     });
   }
   async function loadSoon() {
     try {
-      const reply = await fetch(FEED, { cache: "no-cache" });
-      if (!reply.ok) throw new Error(reply.status);
-      events = parseFeed(await reply.text());
+      events = GOOGLE_KEY ? await readLive().catch(readCopy) : await readCopy();
     } catch { failed = true; }
     drawSoon();
   }
   drawSoon();
   loadSoon();
   setInterval(drawSoon, 60000);
-  setInterval(loadSoon, 600000);
+  setInterval(() => { if (!document.hidden) loadSoon(); }, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSoon(); });
 </script>
 </body>
 </html>
