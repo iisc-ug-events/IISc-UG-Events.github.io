@@ -37,8 +37,13 @@
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   #theme { flex: none; }
 
-  .soon { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; margin-top: 38px; }
+  .days { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 34px; }
+  .days label { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .days input { font: inherit; font-weight: 500; min-height: 40px; border: 0; background: transparent; color: var(--ink); }
+
+  .soon { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; margin-top: 26px; }
   .soon h2 { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-bottom: 10px; border-bottom: 2px solid var(--ink); font-size: 24px; line-height: 1.2; letter-spacing: -.02em; }
+  .soon h2 b { font-weight: inherit; }
   .soon h2 span { color: var(--soft); font-size: 15px; font-weight: 500; letter-spacing: 0; }
   .soon ul { list-style: none; margin: 0; padding: 0; }
   .soon li { display: grid; grid-template-columns: 84px 1fr; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -70,7 +75,8 @@
   @media (max-width: 640px) {
     .wrap { padding: 20px 16px 36px; }
     .bar { margin-top: 26px; }
-    .soon { grid-template-columns: 1fr; margin-top: 30px; }
+    .soon { grid-template-columns: 1fr; margin-top: 24px; }
+    .days { margin-top: 26px; }
     .views, .add { width: 100%; }
     .views button, .add a { flex: 1; justify-content: center; padding: 0 10px; }
   }
@@ -88,13 +94,17 @@
   </header>
 
   <main>
+    <div class="days">
+      <label>Choose date <input type="date" id="date"></label>
+      <button type="button" id="back" hidden>Back to today</button>
+    </div>
     <div class="soon">
       <section aria-labelledby="h-today">
-        <h2 id="h-today">Today <span></span></h2>
+        <h2 id="h-today"><b>Today</b> <span></span></h2>
         <div class="day"><p class="empty">Loading events…</p></div>
       </section>
       <section aria-labelledby="h-tomorrow">
-        <h2 id="h-tomorrow">Tomorrow <span></span></h2>
+        <h2 id="h-tomorrow"><b>Tomorrow</b> <span></span></h2>
         <div class="day"><p class="empty">Loading events…</p></div>
       </section>
     </div>
@@ -151,7 +161,12 @@
   const GOOGLE_KEY = "AIzaSyDbK8Hdl6viScJISHIAm02DjZLxi_WwQRM";
   const FEED = "calendar.ics";
   const DAY = 86400000, IST = 5.5 * 3600000;
+  const dayStart = t => Math.floor((t + IST) / DAY) * DAY - IST;
+  const dayText = (t, options) => new Date(t).toLocaleDateString("en-GB", { ...options, timeZone: "Asia/Kolkata" });
   let events = null, failed = false;
+  let loaded = [0, 0];  // the time span that events covers
+  let chosen = null;    // the day picked by the visitor; null means today
+  let loads = 0;
 
   function parseTime(line) {
     const [, y, mo, d, h, mi, sec, utc] = line.match(/:(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?$/);
@@ -176,20 +191,22 @@
       link: (about.match(/https:\/\/[^\s<>"]+/) || [""])[0].replace(/[.,)]+$/, "") };
   }
   async function readLive() {
-    const today = Math.floor((Date.now() + IST) / DAY) * DAY - IST;
-    const query = new URLSearchParams({ key: GOOGLE_KEY, singleEvents: "true", maxResults: "250",
-      timeMin: new Date(today).toISOString(), timeMax: new Date(today + 2 * DAY).toISOString(),
+    const today = dayStart(Date.now()), first = chosen ?? today;
+    const span = [Math.min(today, first), Math.max(today + 2 * DAY, first + 2 * DAY)];
+    const query = new URLSearchParams({ key: GOOGLE_KEY, singleEvents: "true", maxResults: "2500",
+      timeMin: new Date(span[0]).toISOString(), timeMax: new Date(span[1]).toISOString(),
       fields: "items(summary,location,description,start,end)" });
     const reply = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${id}/events?${query}`);
     if (!reply.ok) throw new Error(reply.status);
     const time = x => Date.parse(x.dateTime || `${x.date}T00:00:00+05:30`);
-    return ((await reply.json()).items || []).map(e => makeEvent(e.summary || "Untitled event",
+    const list = ((await reply.json()).items || []).map(e => makeEvent(e.summary || "Untitled event",
       e.location || "", e.description || "", time(e.start), time(e.end), !e.start.dateTime));
+    return [list, span];
   }
   async function readCopy() {
     const reply = await fetch(FEED, { cache: "no-cache" });
     if (!reply.ok) throw new Error(reply.status);
-    return parseFeed(await reply.text());
+    return [parseFeed(await reply.text()), [-Infinity, Infinity]];
   }
 
   const clock = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -223,30 +240,55 @@
     }
     return li;
   }
+  function eventsOn(from, now) {
+    // A late film that runs past midnight belongs to the day it starts.
+    const carriesOver = e => e.end > from &&
+      (e.allDay || e.end - from > 6 * 3600000 || (from === dayStart(now) && e.end > now));
+    return events.filter(e => e.start < from + DAY && (e.start >= from || carriesOver(e)))
+      .sort((a, b) => b.allDay - a.allDay || a.start - b.start);
+  }
+  const covers = from => events && loaded[0] <= from && from + DAY <= loaded[1];
+  function dayName(from, today) {
+    return from === today ? "Today" : from === today + DAY ? "Tomorrow" : dayText(from, { weekday: "long" });
+  }
+
+  const dateBox = document.getElementById("date"), back = document.getElementById("back");
+  function pick(from) {
+    chosen = from === dayStart(Date.now()) ? null : from;
+    drawSoon();
+    if (!covers(from) || !covers(from + DAY)) loadSoon();
+  }
+  dateBox.addEventListener("change", () => {
+    const t = Date.parse(`${dateBox.value}T00:00:00+05:30`);
+    if (t > Date.UTC(2020, 0)) pick(t);  // skips a year that is still being typed
+  });
+  back.addEventListener("click", () => { pick(dayStart(Date.now())); dateBox.focus(); });
   function drawSoon() {
-    const now = Date.now();
-    const today = Math.floor((now + IST) / DAY) * DAY - IST;
+    const now = Date.now(), today = dayStart(now);
+    back.hidden = chosen === null;
+    if (document.activeElement !== dateBox) dateBox.value = new Date((chosen ?? today) + IST).toISOString().slice(0, 10);
     document.querySelectorAll(".soon section").forEach((section, i) => {
-      const from = today + i * DAY, to = from + DAY;
-      section.querySelector("h2 span").textContent = new Date(from).toLocaleDateString("en-GB",
-        { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-      if (!events && !failed) return;
+      const from = (chosen ?? today) + i * DAY;
+      section.querySelector("h2 b").textContent = dayName(from, today);
+      section.querySelector("h2 span").textContent = dayText(from, { weekday: "short", day: "numeric", month: "short" });
       const box = section.querySelector(".day");
       box.textContent = "";
-      if (!events) return add(box, "p", "Could not load this list. The calendar below still works.", "empty");
-      // A late film that runs past midnight belongs to the day it starts.
-      const carriesOver = e => e.end > from && (e.allDay || e.end - from > 6 * 3600000 || (!i && e.end > now));
-      const list = events.filter(e => e.start < to && (e.start >= from || carriesOver(e)))
-        .sort((a, b) => b.allDay - a.allDay || a.start - b.start);
-      if (!list.length) return add(box, "p", "Nothing announced yet.", "empty");
+      if (!covers(from)) return add(box, "p", failed ? "Could not load this list. The calendar below still works." : "Loading events…", "empty");
+      const list = eventsOn(from, now);
+      if (!list.length) return add(box, "p", from < today ? "Nothing was listed." : "Nothing announced yet.", "empty");
       const ul = add(box, "ul", "");
       list.forEach(e => ul.appendChild(row(e, now, from)));
     });
   }
   async function loadSoon() {
+    const mine = ++loads;
+    let result = null;
     try {
-      events = GOOGLE_KEY ? await readLive().catch(readCopy) : await readCopy();
-    } catch { failed = true; }
+      result = GOOGLE_KEY ? await readLive().catch(readCopy) : await readCopy();
+    } catch {}
+    if (mine !== loads) return;  // a newer load, for another day, has started
+    failed = !result;
+    if (result) [events, loaded] = result;
     drawSoon();
   }
   drawSoon();
