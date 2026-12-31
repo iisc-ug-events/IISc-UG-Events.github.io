@@ -53,6 +53,27 @@
   .soon h3 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
   .soon li p { margin: 3px 0 0; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
   .soon li a { color: var(--accent); font-weight: 600; }
+  /* The title is a button that covers its whole row. Links stay on top of it. */
+  .soon li { position: relative; }
+  .soon h3 button { font: inherit; min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
+  .soon h3 button::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+  .soon h3 button:focus-visible { outline: 0; }
+  .soon h3 button:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .soon li:hover h3 button { text-decoration: underline; text-underline-offset: 3px; }
+  .soon li a { position: relative; z-index: 1; }
+
+  dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .6); }
+  .sheet { padding: 24px; }
+  .sheet .tag { margin: 0 0 6px; color: var(--accent); font-size: 14px; font-weight: 650; }
+  .sheet h2 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 18px 0 0; }
+  .sheet dt { color: var(--soft); }
+  .sheet dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .sheet .about { margin: 18px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+  .sheet a { color: var(--accent); }
+  .sheet button { margin-top: 22px; }
+
   .empty { margin: 14px 0 0; color: var(--soft); }
 
   .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 34px 0 14px; }
@@ -122,6 +143,8 @@
     <div class="calendar"><iframe id="calendar" title="Calendar of IISc events and talks"></iframe></div>
   </main>
 
+  <dialog id="details" aria-labelledby="details-title"></dialog>
+
   <footer>Made by a student, not an official IISc page. Entries are added automatically and can be wrong or out of date, so check the original announcement before you go.</footer>
 </div>
 <script>
@@ -187,7 +210,7 @@
   function makeEvent(title, place, description, start, end, allDay) {
     const html = description.replace(/<br\s*\/?>/gi, "\n");
     const about = new DOMParser().parseFromString(html, "text/html").body.textContent;
-    return { title, place, start, end, allDay, noEnd: /end time not given/i.test(about),
+    return { title, place, start, end, allDay, about: about.trim(), noEnd: /end time not given/i.test(about),
       link: (about.match(/https:\/\/[^\s<>"]+/) || [""])[0].replace(/[.,)]+$/, "") };
   }
   async function readLive() {
@@ -216,20 +239,61 @@
     if (className) el.className = className;
     return el;
   }
+  const isDue = e => /^(\[check\] )?DEADLINE: /.test(e.title);
+  const isCancelled = e => /^CANCELLED: /.test(e.title);
+  const plainTitle = e => e.title.replace(/^CANCELLED: /, "").replace(/^\[check\] /, "").replace(/^DEADLINE: /, "");
+  function tagFor(e, now) {
+    if (isCancelled(e)) return "Cancelled";
+    if (isDue(e)) return e.end < now ? "Closed" : "Deadline";
+    if (!e.allDay && e.start <= now && now < e.end) return "On now";
+    if (!e.allDay && e.end <= now && !e.noEnd) return "Over";
+    return "";
+  }
+
+  const details = document.getElementById("details");
+  function openDetails(e) {
+    details.textContent = "";
+    const sheet = add(details, "div", "", "sheet");
+    const tag = tagFor(e, Date.now());
+    if (tag) add(sheet, "p", tag, "tag");
+    add(sheet, "h2", plainTitle(e)).id = "details-title";
+    const facts = add(sheet, "dl", "");
+    const fact = (name, text) => { add(facts, "dt", name); add(facts, "dd", text); };
+    const day = t => dayText(t, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const lastDay = day(Math.max(e.start, e.end - 1));  // an all-day event ends at the next midnight
+    fact("Date", day(e.start) === lastDay || isDue(e) ? day(e.start) : `${day(e.start)} to ${lastDay}`);
+    fact("Time", e.allDay ? "All day" : isDue(e) ? `By ${clock(e.end)}`
+      : e.noEnd ? `${clock(e.start)} onwards` : `${clock(e.start)} to ${clock(e.end)}`);
+    if (e.place) fact("Venue", e.place);
+    if (/\[check\] /.test(e.title)) fact("Note", "Time or venue not certain, please check.");
+    const about = add(sheet, "p", "", "about");
+    if (!e.about) about.textContent = "No more details were given.";
+    // Odd pieces are web addresses.
+    e.about.split(/(https:\/\/[^\s<>"]*[^\s<>".,)])/).forEach((piece, i) => {
+      if (i % 2 === 0) return about.append(piece);
+      const a = add(about, "a", piece);
+      a.href = piece; a.target = "_blank"; a.rel = "noopener";
+    });
+    const close = add(sheet, "button", "Close");
+    close.type = "button";
+    close.addEventListener("click", () => details.close());
+    details.showModal();
+    details.scrollTop = 0;
+  }
+  // The sheet fills the dialog, so a click on the dialog itself is outside it.
+  details.addEventListener("click", ev => { if (ev.target === details) details.close(); });
+
   function row(e, now, from) {
     const li = document.createElement("li");
-    const due = /^(\[check\] )?DEADLINE: /.test(e.title);
-    const cancelled = /^CANCELLED: /.test(e.title);
+    const due = isDue(e), tag = tagFor(e, now);
     const when = add(li, "div", e.allDay ? "All day" : due ? clock(e.end) : e.start < from ? "Ongoing" : clock(e.start), "when");
-    let tag = "";
-    if (cancelled) tag = "Cancelled";
-    else if (due) tag = e.end < now ? "Closed" : "Deadline";
-    else if (!e.allDay && e.start <= now && now < e.end) tag = "On now";
-    else if (!e.allDay && e.end <= now && !e.noEnd) tag = "Over";
     if (tag) add(when, "small", tag);
-    if (cancelled || tag === "Over" || tag === "Closed") li.className = "over";
+    if (tag === "Cancelled" || tag === "Over" || tag === "Closed") li.className = "over";
     const body = add(li, "div", "");
-    add(body, "h3", e.title.replace(/^CANCELLED: /, "").replace(/^\[check\] /, "").replace(/^DEADLINE: /, ""));
+    const open = add(add(body, "h3", ""), "button", plainTitle(e));
+    open.type = "button";
+    open.setAttribute("aria-haspopup", "dialog");
+    open.addEventListener("click", () => openDetails(e));
     const until = e.allDay || due || e.noEnd ? "" : `Until ${clock(e.end)}`;
     const facts = [e.place, until].filter(Boolean).join(" · ");
     if (facts) add(body, "p", facts);
@@ -264,6 +328,7 @@
   });
   back.addEventListener("click", () => { pick(dayStart(Date.now())); dateBox.focus(); });
   function drawSoon() {
+    if (details.open) return;  // keeps the clicked row, so that focus can return to it
     const now = Date.now(), today = dayStart(now);
     back.hidden = chosen === null;
     if (document.activeElement !== dateBox) dateBox.value = new Date((chosen ?? today) + IST).toISOString().slice(0, 10);
@@ -291,6 +356,10 @@
     if (result) [events, loaded] = result;
     drawSoon();
   }
+  details.addEventListener("close", () => setTimeout(() => {
+    // Catches up on a redraw that was skipped, unless a row still has the focus.
+    if (!document.activeElement.closest(".soon li")) drawSoon();
+  }));
   drawSoon();
   loadSoon();
   setInterval(drawSoon, 60000);
