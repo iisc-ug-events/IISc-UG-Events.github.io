@@ -21,6 +21,21 @@ SUMMARY:Astrae observation session
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
+DTSTART:20261231T153000Z
+DTEND:20261231T183000Z
+UID:igo0ipj48ortufpa97fnkis52g@google.com
+CREATED:20261231T093424Z
+DESCRIPTION:New Year's Eve party by the Students' Council\, with music by D
+ J LEVL9NE and a midnight countdown. Open to the IISc community only. End ti
+ me not given\; it is expected to go on past midnight.
+LAST-MODIFIED:20261231T093425Z
+LOCATION:TMC Ground\, IISc
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Project 00:00: The NYE Takeover (DJ LEVL9NE)
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
 DTSTART:20261229T153000Z
 DTEND:20261229T163000Z
 UID:duf02ub1pthqk9ta0nvvpk2iuo@google.com
@@ -36,18 +51,18 @@ SUMMARY:Alumni interaction session: Kenneth Goveas and Pranav Minasandra
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-DTSTART:20261231T153000Z
-DTEND:20261231T183000Z
-UID:igo0ipj48ortufpa97fnkis52g@google.com
-CREATED:20261231T093424Z
-DESCRIPTION:New Year's Eve party by the Students' Council\, with music by D
- J LEVL9NE and a midnight countdown. Open to the IISc community only. End ti
- me not given\; it is expected to go on past midnight.
-LAST-MODIFIED:20261231T093425Z
-LOCATION:TMC Ground\, IISc
+DTSTART;VALUE=DATE:20270103
+DTEND;VALUE=DATE:20270104
+UID:jirodhl7m7jarh15mauue6meok@google.com
+CREATED:20270101T103621Z
+DESCRIPTION:Not confirmed yet: a possible talk by Prof Vijay Balasubramania
+ m (Department of Physics\, UPenn)\, who uses ideas from theoretical physics
+  to understand how the brain computes. It would be on Sunday evening\; the 
+ exact time and venue have not been announced. End time not given.
+LAST-MODIFIED:20270101T103621Z
 SEQUENCE:0
 STATUS:CONFIRMED
-SUMMARY:Project 00:00: The NYE Takeover (DJ LEVL9NE)
-TRANSP:OPAQUE
+SUMMARY:[check] Talk: Prof Vijay Balasubramaniam (tentative)
+TRANSP:TRANSPARENT
 END:VEVENT
 END:VCALENDAR
