@@ -21,21 +21,6 @@ SUMMARY:Alumni interaction session: Kenneth Goveas and Pranav Minasandra
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-DTSTART:20261231T153000Z
-DTEND:20261231T183000Z
-UID:igo0ipj48ortufpa97fnkis52g@google.com
-CREATED:20261231T093424Z
-DESCRIPTION:New Year's Eve party by the Students' Council\, with music by D
- J LEVL9NE and a midnight countdown. Open to the IISc community only. End ti
- me not given\; it is expected to go on past midnight.
-LAST-MODIFIED:20261231T093425Z
-LOCATION:TMC Ground\, IISc
-SEQUENCE:0
-STATUS:CONFIRMED
-SUMMARY:Project 00:00: The NYE Takeover (DJ LEVL9NE)
-TRANSP:OPAQUE
-END:VEVENT
-BEGIN:VEVENT
 DTSTART:20261229T170000Z
 DTEND:20261229T190000Z
 UID:9qqae0actgpnrqvtumq3ukpti0@google.com
@@ -48,6 +33,21 @@ LOCATION:Old Physics Building (OPB) Terrace\, IISc
 SEQUENCE:0
 STATUS:CONFIRMED
 SUMMARY:Astrae observation session
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261231T153000Z
+DTEND:20261231T183000Z
+UID:igo0ipj48ortufpa97fnkis52g@google.com
+CREATED:20261231T093424Z
+DESCRIPTION:New Year's Eve party by the Students' Council\, with music by D
+ J LEVL9NE and a midnight countdown. Open to the IISc community only. End ti
+ me not given\; it is expected to go on past midnight.
+LAST-MODIFIED:20261231T093425Z
+LOCATION:TMC Ground\, IISc
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Project 00:00: The NYE Takeover (DJ LEVL9NE)
 TRANSP:OPAQUE
 END:VEVENT
 END:VCALENDAR
