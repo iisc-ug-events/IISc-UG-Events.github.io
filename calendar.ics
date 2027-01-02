@@ -6,6 +6,21 @@ METHOD:PUBLISH
 X-WR-CALNAME:IISc EVENTS AND TALKS 
 X-WR-TIMEZONE:Asia/Kolkata
 BEGIN:VEVENT
+DTSTART:20261229T153000Z
+DTEND:20261229T163000Z
+UID:duf02ub1pthqk9ta0nvvpk2iuo@google.com
+CREATED:20261229T152314Z
+DESCRIPTION:Informal discussion with two former IISc undergraduates\, a roc
+ ket avionics engineer and an animal behaviour researcher\, about their work
+  and life after IISc. End time not given.
+LAST-MODIFIED:20261229T153548Z
+LOCATION:Bio Lab\, Old Physics Building (OPB)\, IISc
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Alumni interaction session: Kenneth Goveas and Pranav Minasandra
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
 DTSTART:20261231T153000Z
 DTEND:20261231T183000Z
 UID:igo0ipj48ortufpa97fnkis52g@google.com
@@ -21,18 +36,18 @@ SUMMARY:Project 00:00: The NYE Takeover (DJ LEVL9NE)
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-DTSTART:20261229T153000Z
-DTEND:20261229T163000Z
-UID:duf02ub1pthqk9ta0nvvpk2iuo@google.com
-CREATED:20261229T152314Z
-DESCRIPTION:Informal discussion with two former IISc undergraduates\, a roc
- ket avionics engineer and an animal behaviour researcher\, about their work
-  and life after IISc. End time not given.
-LAST-MODIFIED:20261229T153548Z
-LOCATION:Bio Lab\, Old Physics Building (OPB)\, IISc
+DTSTART:20261229T170000Z
+DTEND:20261229T190000Z
+UID:9qqae0actgpnrqvtumq3ukpti0@google.com
+CREATED:20261229T165255Z
+DESCRIPTION:Night sky observation session with Astrae\, along with a relaxe
+ d chat about the universe. Viewing depends on the clouds. End time not give
+ n.
+LAST-MODIFIED:20261229T165255Z
+LOCATION:Old Physics Building (OPB) Terrace\, IISc
 SEQUENCE:0
 STATUS:CONFIRMED
-SUMMARY:Alumni interaction session: Kenneth Goveas and Pranav Minasandra
+SUMMARY:Astrae observation session
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
@@ -49,20 +64,5 @@ SEQUENCE:0
 STATUS:CONFIRMED
 SUMMARY:[check] Talk: Prof Vijay Balasubramaniam (tentative)
 TRANSP:TRANSPARENT
-END:VEVENT
-BEGIN:VEVENT
-DTSTART:20261229T170000Z
-DTEND:20261229T190000Z
-UID:9qqae0actgpnrqvtumq3ukpti0@google.com
-CREATED:20261229T165255Z
-DESCRIPTION:Night sky observation session with Astrae\, along with a relaxe
- d chat about the universe. Viewing depends on the clouds. End time not give
- n.
-LAST-MODIFIED:20261229T165255Z
-LOCATION:Old Physics Building (OPB) Terrace\, IISc
-SEQUENCE:0
-STATUS:CONFIRMED
-SUMMARY:Astrae observation session
-TRANSP:OPAQUE
 END:VEVENT
 END:VCALENDAR
